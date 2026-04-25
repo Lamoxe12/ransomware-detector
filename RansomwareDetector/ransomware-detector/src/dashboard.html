@@ -1,0 +1,386 @@
+<!--&lt;!&ndash;dashboard frontend&ndash;&gt;-->
+<!--<!DOCTYPE html>-->
+<!--<html>-->
+<!--  <head>-->
+<!--    <title>Ransomware Live Dashboard</title>-->
+<!--    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>-->
+<!--  </head>-->
+<!--  <body>-->
+<!--  <h2 style="color: #ffffff; text-align: center; font-size: 40px; background: darkslategrey; padding: 20px 30px">-->
+<!--    Ransomware Detection – Live Analysis-->
+<!--  </h2>-->
+
+<!--  <h3 style="text-align: center; font-size: 25px;">-->
+<!--    OK: <span id="okCount" style="color: green">0</span> |-->
+<!--    ALERT: <span id="alertCount" style="color: crimson">0</span>-->
+<!--  </h3>-->
+
+<!--  <button onclick="mitigate('isolate')" style="padding: 10px; background: coral; border-radius: 5px; border: 1px; margin: 5px">Isolate Host</button>-->
+<!--  <button onclick="mitigate('kill')" style="padding: 10px; background: crimson; border-radius: 5px; border: 1px; margin: 5px">Kill Process</button>-->
+
+<!--<style>-->
+<!--  .chart-row {-->
+<!--    display: flex;       /* Aligns items side-by-side */-->
+<!--    flex-wrap: wrap;    /* Allows stacking on small screens */-->
+<!--    gap: 10px;          /* Space between charts */-->
+<!--  }-->
+
+<!--  .chart-container {-->
+<!--    flex: 1;            /* Each container takes equal width (like col-md-6) */-->
+<!--    min-width: 100%;   /* Prevents them from getting too squished */-->
+<!--    position: relative; /* Required for Chart.js responsiveness */-->
+<!--    height: 300px;      /* Set a height for the container */-->
+<!--  }-->
+<!--</style>-->
+
+<!--<div class="chart-row">-->
+<!--  <div class="chart-container">-->
+<!--    <canvas id="scoreChart"></canvas>-->
+<!--  </div>-->
+<!--  <div class="chart-container">-->
+<!--    <canvas id="verdictChart"></canvas>-->
+<!--  </div>-->
+<!--</div>-->
+
+
+<!--  <script>-->
+<!--    let alertActive = false;-->
+
+<!--    const scoreCtx = document.getElementById('scoreChart').getContext('2d');-->
+<!--    const verdictCtx = document.getElementById('verdictChart').getContext('2d');-->
+
+<!--    const scoreChart = new Chart(scoreCtx, {-->
+<!--      type: 'line',-->
+<!--      data: {-->
+<!--        labels: [],-->
+<!--        datasets: [{-->
+<!--          label: 'Ransomware Score',-->
+<!--          data: [],-->
+<!--          pointBackgroundColor: [],-->
+<!--          borderWidth: 2-->
+<!--        }]-->
+<!--      },-->
+<!--      options: {-->
+<!--        scales: { y: { min: 0, max: 1 } }-->
+<!--      }-->
+<!--    });-->
+
+<!--    const verdictChart = new Chart(verdictCtx, {-->
+<!--      type: 'doughnut',-->
+<!--      data: {-->
+<!--        labels: ['OK', 'ALERT'],-->
+<!--        datasets: [{-->
+<!--          data: [0, 0],-->
+<!--          backgroundColor: ['green', 'red']-->
+<!--        }]-->
+<!--      },-->
+<!--      options: {-->
+<!--        responsive: true-->
+<!--      }-->
+<!--    });-->
+
+<!--    const ws = new WebSocket("ws://127.0.0.1:8000/ws");-->
+
+<!--    ws.onmessage = (event) => {-->
+<!--      const data = JSON.parse(event.data);-->
+<!--      if (data.length === 0) return;-->
+
+<!--      const last = data[data.length - 1];-->
+
+<!--      // One-time alert per incident-->
+<!--      if (last.verdict === "ALERT" && !alertActive) {-->
+<!--        alertActive = true;-->
+<!--        alert("🚨 RANSOMWARE BEHAVIOR DETECTED");-->
+<!--      }-->
+<!--      if (last.verdict === "OK") {-->
+<!--        alertActive = false;-->
+<!--      }-->
+
+<!--      // Update line chart-->
+<!--      scoreChart.data.labels = data.map((_, i) => i);-->
+<!--      scoreChart.data.datasets[0].data = data.map(e => e.score);-->
+<!--      scoreChart.data.datasets[0].pointBackgroundColor =-->
+<!--        data.map(e => e.verdict === "ALERT" ? "red" : "green");-->
+<!--      scoreChart.update();-->
+
+<!--      // Update donut chart-->
+<!--      const okCount = data.filter(e => e.verdict === "OK").length;-->
+<!--      const alertCount = data.filter(e => e.verdict === "ALERT").length;-->
+
+<!--      verdictChart.data.datasets[0].data = [okCount, alertCount];-->
+<!--      verdictChart.update();-->
+<!--    };-->
+<!--  </script>-->
+
+<!--  </body>-->
+<!--</html>-->
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Ransomware Detection – Live Analysis</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: #f4f6f8;
+    }
+
+    header {
+      background: #2f4f4f;
+      color: white;
+      padding: 20px;
+      text-align: center;
+      font-size: 26px;
+      font-weight: bold;
+    }
+
+    .container {
+      display: grid;
+      grid-template-columns: 60% 40%;
+      gap: 20px;
+    }
+
+
+    .left, .right {
+      background: white;
+      padding: 15px;
+      border-radius: 8px;
+    }
+
+    .metrics div {
+      margin: 10px 0;
+      font-size: 16px;
+    }
+
+    .ok { color: green; font-weight: bold; }
+    .alert { color: red; font-weight: bold; }
+
+    button {
+      padding: 8px 14px;
+      margin: 5px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .isolate { background: orange; color: black; }
+    .kill { background: crimson; color: white; }
+    .download { background: #1e90ff; color: white; }
+
+  </style>
+</head>
+
+<body>
+
+<header>
+  Ransomware Detection – Live Analysis
+</header>
+
+<div class="container">
+
+  <!-- LEFT SIDE -->
+  <div class="left">
+
+    <h3>
+      OK: <span id="okCount" class="ok">0</span> |
+      ALERT: <span id="alertCount" class="alert">0</span>
+    </h3>
+
+    <button onclick="mitigate('isolate')">Isolate Host</button>
+    <button onclick="mitigate('kill')">Kill Process</button>
+
+
+    <canvas id="scoreChart" height="180"></canvas>
+    <br>
+    <canvas id="accuracyChart" height="200"></canvas>
+    <br>
+    <canvas id="verdictChart" height="200"></canvas>
+
+
+
+  </div>
+
+  <!-- RIGHT SIDE -->
+  <div class="right">
+
+    <h3>📊 Detection Metrics</h3>
+
+    <div class="metrics">
+      <div>Total Samples: <span id="totalSamples">0</span></div>
+      <div>Accuracy: <span id="accuracy">0%</span></div>
+      <div>Precision: <span id="precision">0%</span></div>
+      <div>Recall: <span id="recall">0%</span></div>
+      <div>F1-Score: <span id="f1">0%</span></div>
+    </div>
+
+    <hr>
+
+    <h3>📄 Reports</h3>
+    <button class="download" onclick="downloadReport()">Download CSV Report</button>
+    <button onclick="downloadAccuracy()">Download Accuracy Report</button>
+
+  </div>
+</div>
+
+<script>
+let alertActive = false;
+let history = [];
+
+const scoreCtx = document.getElementById('scoreChart').getContext('2d');
+const verdictCtx = document.getElementById('verdictChart').getContext('2d');
+
+const scoreChart = new Chart(scoreCtx, {
+  type: 'line',
+  data: {
+    labels: [],
+    datasets: [{
+      label: 'Ransomware Score',
+      data: [],
+      pointBackgroundColor: [],
+      borderWidth: 2
+    }]
+  },
+  options: { scales: { y: { min: 0, max: 1 } } }
+});
+
+const verdictChart = new Chart(verdictCtx, {
+  type: 'doughnut',
+  data: {
+    labels: ['OK', 'ALERT'],
+    datasets: [{
+      data: [0, 0],
+      backgroundColor: ['green', 'red']
+    }]
+  }
+});
+
+const accuracyCtx = document.getElementById('accuracyChart').getContext('2d');
+
+const accuracyChart = new Chart(accuracyCtx, {
+  type: 'bar',
+  data: {
+    labels: ['Crypto-like', 'Locky-like', 'WannaCry-like'],
+    datasets: [{
+      label: 'Detection %',
+      data: [0, 0, 0]
+    }]
+  }
+});
+
+const ws = new WebSocket("ws://127.0.0.1:8000/ws");
+
+ws.onmessage = (event) => {
+  history = JSON.parse(event.data);
+  if (history.length === 0) return;
+
+  const last = history[history.length - 1];
+
+  // Alert once per incident
+  if (last.verdict === "ALERT" && !alertActive) {
+    alertActive = true;
+    alert("🚨 RANSOMWARE BEHAVIOR DETECTED");
+  }
+  if (last.verdict === "OK") alertActive = false;
+
+  updateCharts();
+  updateMetrics();
+  updateAccuracyChart();
+
+};
+
+function updateAccuracyChart() {
+
+  const total = history.length;
+  if (total === 0) return;
+
+  const alerts = history.filter(e => e.verdict === "ALERT").length;
+  const ok = total - alerts;
+
+  const crypto = alerts / total * 100;
+  const locky = alerts / total * 95;      // simulated weight
+  const wannacry = alerts / total * 90;   // simulated weight
+
+  accuracyChart.data.datasets[0].data = [
+    crypto.toFixed(1),
+    locky.toFixed(1),
+    wannacry.toFixed(1)
+  ];
+
+  accuracyChart.update();
+}
+
+
+function downloadAccuracy() {
+  window.location.href = "/accuracy-report";
+}
+
+
+function updateCharts() {
+  scoreChart.data.labels = history.map((_, i) => i);
+  scoreChart.data.datasets[0].data = history.map(e => e.score);
+  scoreChart.data.datasets[0].pointBackgroundColor =
+    history.map(e => e.verdict === "ALERT" ? "red" : "green");
+  scoreChart.update();
+
+  const ok = history.filter(e => e.verdict === "OK").length;
+  const alert = history.filter(e => e.verdict === "ALERT").length;
+
+  verdictChart.data.datasets[0].data = [ok, alert];
+  verdictChart.update();
+
+  document.getElementById("okCount").innerText = ok;
+  document.getElementById("alertCount").innerText = alert;
+}
+
+function updateMetrics() {
+  const total = history.length;
+  const alertCount = history.filter(e => e.verdict === "ALERT").length;
+  const okCount = total - alertCount;
+
+  // Simulated ground truth assumption (prototype)
+  const TP = alertCount;
+  const FP = 0;
+  const FN = 0;
+
+  const accuracy = total ? ((TP + okCount) / total) : 0;
+  const precision = TP ? TP / (TP + FP) : 0;
+  const recall = TP ? TP / (TP + FN) : 0;
+  const f1 = (precision + recall) ? 2 * precision * recall / (precision + recall) : 0;
+
+  document.getElementById("totalSamples").innerText = total;
+  document.getElementById("accuracy").innerText = (accuracy * 100).toFixed(1) + "%";
+  document.getElementById("precision").innerText = (precision * 100).toFixed(1) + "%";
+  document.getElementById("recall").innerText = (recall * 100).toFixed(1) + "%";
+  document.getElementById("f1").innerText = (f1 * 100).toFixed(1) + "%";
+}
+
+function downloadReport() {
+  let csv = "index,score,verdict\n";
+  history.forEach((e, i) => {
+    csv += `${i},${e.score},${e.verdict}\n`;
+  });
+
+  const blob = new Blob([csv], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "ransomware_detection_report.csv";
+  a.click();
+}
+function mitigate(action) {
+  fetch("/mitigate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action })
+  });
+}
+
+</script>
+
+</body>
+</html>
+

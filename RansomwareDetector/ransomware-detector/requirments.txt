@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+watchdog
+pandas
+numpy
+scikit-learn
+joblib
+shap
